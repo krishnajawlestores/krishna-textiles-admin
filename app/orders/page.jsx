@@ -1171,21 +1171,31 @@ export default function OrdersPage() {
 
               {/* Totals Breakdown */}
               <div className="flex justify-end pt-4 border-t border-slate-200">
-                <div className="w-64 space-y-1.5 text-xs">
+                <div className="w-72 space-y-2 text-xs">
                   <div className="flex justify-between text-slate-600">
-                    <span>Taxable Subtotal:</span>
+                    <span>Items Subtotal:</span>
                     <span>₹{invoiceData.order.subtotal?.toFixed(2)}</span>
                   </div>
+                  {Number(invoiceData.order.discountAmount) > 0 ? (
+                    <div className="flex justify-between text-emerald-700 font-medium">
+                      <span>Default Invoice Discount ({invoiceData.order.discountRate || invoiceData.settings?.defaultDiscountRate || 5}%):</span>
+                      <span>-₹{invoiceData.order.discountAmount?.toFixed(2)}</span>
+                    </div>
+                  ) : null}
+                  <div className="flex justify-between text-slate-700 font-semibold border-t border-slate-200 pt-1">
+                    <span>Taxable Value:</span>
+                    <span>₹{(invoiceData.order.subtotal - (invoiceData.order.discountAmount || 0)).toFixed(2)}</span>
+                  </div>
                   <div className="flex justify-between text-slate-600">
-                    <span>CGST (2.5%):</span>
+                    <span>CGST ({((invoiceData.order.gstRate || invoiceData.settings?.gstRate || 5) / 2).toFixed(1)}%):</span>
                     <span>₹{(invoiceData.order.taxAmount / 2).toFixed(2)}</span>
                   </div>
                   <div className="flex justify-between text-slate-600">
-                    <span>SGST (2.5%):</span>
+                    <span>SGST ({((invoiceData.order.gstRate || invoiceData.settings?.gstRate || 5) / 2).toFixed(1)}%):</span>
                     <span>₹{(invoiceData.order.taxAmount / 2).toFixed(2)}</span>
                   </div>
-                  <div className="flex justify-between text-sm font-bold text-slate-900 pt-2 border-t border-slate-300">
-                    <span>Total Amount Due:</span>
+                  <div className="flex justify-between text-sm font-extrabold text-slate-900 pt-2 border-t-2 border-slate-300">
+                    <span>Final Amount Due:</span>
                     <span className="text-indigo-700">₹{invoiceData.order.totalAmount?.toFixed(2)}</span>
                   </div>
                 </div>

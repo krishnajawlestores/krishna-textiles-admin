@@ -46,6 +46,7 @@ export default function InventoryPage() {
 
   // Adjustment Modal State
   const [selectedProduct, setSelectedProduct] = useState(null);
+  const [selectedSizeVariant, setSelectedSizeVariant] = useState('ALL');
   const [adjustType, setAdjustType] = useState('add'); // 'add' or 'subtract'
   const [adjustQty, setAdjustQty] = useState(10);
   const [adjustReason, setAdjustReason] = useState('Restock');
@@ -124,6 +125,7 @@ export default function InventoryPage() {
     setAdjustType('add');
     setAdjustReason('Restock');
     setAdjustNote('');
+    setSelectedSizeVariant('ALL');
   };
 
   const handleExecuteAdjust = async (e) => {
@@ -138,11 +140,13 @@ export default function InventoryPage() {
         delta,
         reason: adjustReason,
         note: adjustNote,
+        size: selectedSizeVariant !== 'ALL' ? selectedSizeVariant : undefined,
       });
 
       setSelectedProduct(null);
       await loadData();
-      alert(`Stock adjusted by ${delta > 0 ? '+' + delta : delta} for ${selectedProduct.name}`);
+      const sizeTag = selectedSizeVariant !== 'ALL' ? ` (Size ${selectedSizeVariant})` : '';
+      alert(`Stock adjusted by ${delta > 0 ? '+' + delta : delta} for ${selectedProduct.name}${sizeTag}`);
     } catch (err) {
       alert(err.message || 'Failed to adjust stock');
     } finally {
@@ -389,6 +393,15 @@ export default function InventoryPage() {
                             <span className={isOut ? 'text-rose-600 dark:text-rose-400' : p.stock < 20 ? 'text-rose-600 dark:text-rose-400' : p.stock === 20 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}>
                               {p.stock} units
                             </span>
+                            {Array.isArray(p.sizeVariants) && p.sizeVariants.length > 0 && (
+                              <div className="flex flex-wrap gap-1 mt-1 max-w-xs">
+                                {p.sizeVariants.map((v, vi) => (
+                                  <span key={vi} className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-dark-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-dark-700">
+                                    {v.size}: {v.stock || 0}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
                           </td>
 
                           <td className="py-4 px-6">
@@ -543,6 +556,26 @@ export default function InventoryPage() {
                   Current Balance: <span className="font-bold text-brand-600 dark:text-brand-400">{selectedProduct.stock} units</span>
                 </div>
               </div>
+
+              {Array.isArray(selectedProduct.sizeVariants) && selectedProduct.sizeVariants.length > 0 && (
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
+                    Target Size Variant
+                  </label>
+                  <select
+                    value={selectedSizeVariant}
+                    onChange={(e) => setSelectedSizeVariant(e.target.value)}
+                    className="w-full px-3.5 py-2.5 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl text-xs text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/20"
+                  >
+                    <option value="ALL">All Sizes / Overall Stock</option>
+                    {selectedProduct.sizeVariants.map((v, idx) => (
+                      <option key={idx} value={v.size}>
+                        Size {v.size} (Current: {v.stock || 0} units · ₹{v.price})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">Action</label>

@@ -17,7 +17,8 @@ import {
   ShieldCheck,
   Monitor,
   Image as ImageIcon,
-  FileText
+  FileText,
+  Settings
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import ThemeToggle from './ThemeToggle';
@@ -53,6 +54,12 @@ const NAV_SECTIONS = [
       { label: 'CMS Overview', href: '/cms', icon: Monitor },
       { label: 'Hero Banners & Sliders', href: '/cms/banners', icon: ImageIcon },
       { label: 'Webstore Pages & Policies', href: '/cms/pages', icon: FileText },
+    ],
+  },
+  {
+    title: 'Store Configuration',
+    items: [
+      { label: 'Store & Invoice Settings', href: '/settings', icon: Settings },
     ],
   },
 ];

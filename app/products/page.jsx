@@ -80,6 +80,10 @@ export default function ProductsPage() {
   const [colorVariants, setColorVariants] = useState([]);
   const [colorCompressingIndex, setColorCompressingIndex] = useState(null);
 
+  // Size & Price Variants: [{ size: '75', price: 100, mrp: 150, stock: 50, sku: '' }]
+  const [sizeVariants, setSizeVariants] = useState([]);
+  const [useVariantPricing, setUseVariantPricing] = useState(false);
+
   const [formData, setFormData] = useState({
     name: '',
     sku: '',
@@ -169,6 +173,12 @@ export default function ProductsPage() {
     });
     setUploadedImages([]);
     setColorVariants([]);
+    setSizeVariants([
+      { size: '75', price: 100, mrp: 150, stock: 50, sku: '' },
+      { size: '85', price: 200, mrp: 250, stock: 40, sku: '' },
+      { size: '95', price: 250, mrp: 300, stock: 30, sku: '' },
+    ]);
+    setUseVariantPricing(false);
     setShowModal(true);
   };
 
@@ -218,6 +228,31 @@ export default function ProductsPage() {
       );
     } else {
       setColorVariants([]);
+    }
+
+    // Populate existing size & price variants
+    let rawVariants = [];
+    if (Array.isArray(p.sizeVariants)) {
+      rawVariants = p.sizeVariants;
+    } else if (typeof p.sizeVariants === 'string') {
+      try { rawVariants = JSON.parse(p.sizeVariants); } catch(e) {}
+    }
+    if (Array.isArray(rawVariants) && rawVariants.length > 0) {
+      setSizeVariants(rawVariants.map((v) => ({
+        size: v.size || '',
+        price: v.price !== undefined ? Number(v.price) : p.price,
+        mrp: v.mrp !== undefined ? Number(v.mrp) : p.mrp,
+        stock: v.stock !== undefined ? Number(v.stock) : 0,
+        sku: v.sku || '',
+      })));
+      setUseVariantPricing(true);
+    } else {
+      setSizeVariants([
+        { size: '75', price: 100, mrp: 150, stock: 50, sku: '' },
+        { size: '85', price: 200, mrp: 250, stock: 40, sku: '' },
+        { size: '95', price: 250, mrp: 300, stock: 30, sku: '' },
+      ]);
+      setUseVariantPricing(false);
     }
     setShowModal(true);
   };
@@ -353,6 +388,55 @@ export default function ProductsPage() {
     setCustomSize('');
   };
 
+  // Size Variant Handlers
+  const handleAddSizeVariant = () => {
+    setSizeVariants((prev) => [
+      ...prev,
+      {
+        size: '',
+        price: Number(formData.price) || 100,
+        mrp: Number(formData.mrp) || 150,
+        stock: 20,
+        sku: '',
+      },
+    ]);
+  };
+
+  const handleUpdateSizeVariant = (idx, field, value) => {
+    setSizeVariants((prev) => {
+      const copy = [...prev];
+      copy[idx] = { ...copy[idx], [field]: value };
+      return copy;
+    });
+  };
+
+  const handleRemoveSizeVariant = (idx) => {
+    setSizeVariants((prev) => prev.filter((_, i) => i !== idx));
+  };
+
+  const handleApplyPresetVariants = (presetType) => {
+    if (presetType === 'undergarments') {
+      setSizeVariants([
+        { size: '75', price: 100, mrp: 150, stock: 50, sku: '' },
+        { size: '80', price: 150, mrp: 200, stock: 45, sku: '' },
+        { size: '85', price: 200, mrp: 250, stock: 40, sku: '' },
+        { size: '90', price: 220, mrp: 270, stock: 35, sku: '' },
+        { size: '95', price: 250, mrp: 300, stock: 30, sku: '' },
+        { size: '100', price: 280, mrp: 330, stock: 25, sku: '' },
+      ]);
+    } else if (presetType === 'apparel') {
+      const base = Number(formData.price) || 500;
+      setSizeVariants([
+        { size: 'S', price: base, mrp: base + 150, stock: 30, sku: '' },
+        { size: 'M', price: base, mrp: base + 150, stock: 50, sku: '' },
+        { size: 'L', price: base + 50, mrp: base + 200, stock: 50, sku: '' },
+        { size: 'XL', price: base + 100, mrp: base + 250, stock: 40, sku: '' },
+        { size: '2XL', price: base + 150, mrp: base + 300, stock: 20, sku: '' },
+      ]);
+    }
+    setUseVariantPricing(true);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name.trim()) return;
@@ -378,20 +462,42 @@ export default function ProductsPage() {
       setTimeout(() => setMessage(null), 4000);
       return;
     }
+
+    // Process size variants if enabled
+    let finalVariants = [];
+    if (useVariantPricing && sizeVariants.length > 0) {
+      finalVariants = sizeVariants
+        .filter((v) => v.size && String(v.size).trim())
+        .map((v) => ({
+          size: String(v.size).trim(),
+          price: Number(v.price) || 0,
+          mrp: Number(v.mrp) || Number(v.price) || 0,
+          stock: Number(v.stock) || 0,
+          sku: v.sku ? String(v.sku).trim() : '',
+        }));
+    }
+
     setSubmitLoading(true);
 
     try {
+      const minVariantPrice = finalVariants.length > 0 ? Math.min(...finalVariants.map((v) => v.price)) : Number(formData.price);
+      const maxVariantMrp = finalVariants.length > 0 ? Math.max(...finalVariants.map((v) => v.mrp)) : Number(formData.mrp);
+      const totalVariantStock = finalVariants.length > 0 ? finalVariants.reduce((s, v) => s + v.stock, 0) : Number(formData.stock);
+      const finalSizes = finalVariants.length > 0 ? finalVariants.map((v) => v.size) : formData.sizes;
+
       const payload = {
         ...formData,
         brand: formData.brand || '',
         brandId: formData.brandId || '',
         brandRefId: formData.brandRefId || null,
         categoryId: formData.categoryId || null,
-        price: Number(formData.price),
-        mrp: Number(formData.mrp),
+        price: minVariantPrice,
+        mrp: maxVariantMrp,
         discount: Number(formData.discount),
-        stock: Number(formData.stock),
+        stock: totalVariantStock,
         minStockAlert: Number(formData.minStockAlert),
+        sizes: finalSizes,
+        sizeVariants: finalVariants,
         imageUrl: finalImages[0] || '',
         images: finalImages,
         colors: cleanColors,
@@ -610,18 +716,34 @@ export default function ProductsPage() {
                       </td>
 
                       <td className="py-4 px-6">
-                        <div className="flex items-center space-x-1.5 font-bold text-slate-900 dark:text-white">
-                          <span>₹{p.price?.toLocaleString('en-IN')}</span>
-                          {p.mrp > p.price && (
-                            <span className="text-[11px] text-slate-400 line-through font-normal">
-                              ₹{p.mrp?.toLocaleString('en-IN')}
+                        {Array.isArray(p.sizeVariants) && p.sizeVariants.length > 0 ? (
+                          <div>
+                            <div className="flex items-center space-x-1 font-bold text-slate-900 dark:text-white">
+                              <span>₹{Math.min(...p.sizeVariants.map((v) => Number(v.price) || 0)).toLocaleString('en-IN')}</span>
+                              {Math.min(...p.sizeVariants.map((v) => Number(v.price) || 0)) !== Math.max(...p.sizeVariants.map((v) => Number(v.price) || 0)) && (
+                                <span>– ₹{Math.max(...p.sizeVariants.map((v) => Number(v.price) || 0)).toLocaleString('en-IN')}</span>
+                              )}
+                            </div>
+                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 border border-indigo-200 dark:border-indigo-800">
+                              {p.sizeVariants.length} Sizes
                             </span>
-                          )}
-                        </div>
-                        {p.discount > 0 && (
-                          <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
-                            {p.discount}% OFF
                           </div>
+                        ) : (
+                          <>
+                            <div className="flex items-center space-x-1.5 font-bold text-slate-900 dark:text-white">
+                              <span>₹{p.price?.toLocaleString('en-IN')}</span>
+                              {p.mrp > p.price && (
+                                <span className="text-[11px] text-slate-400 line-through font-normal">
+                                  ₹{p.mrp?.toLocaleString('en-IN')}
+                                </span>
+                              )}
+                            </div>
+                            {p.discount > 0 && (
+                              <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                                {p.discount}% OFF
+                              </div>
+                            )}
+                          </>
                         )}
                       </td>
 
@@ -648,13 +770,27 @@ export default function ProductsPage() {
                       </td>
 
                       <td className="py-4 px-6">
-                        <div className="flex flex-wrap gap-1 max-w-xs">
-                          {Array.isArray(p.sizes) && p.sizes.map((s, idx) => (
-                            <span key={idx} className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-dark-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-dark-700">
-                              {s}
-                            </span>
-                          ))}
-                        </div>
+                        {Array.isArray(p.sizeVariants) && p.sizeVariants.length > 0 ? (
+                          <div className="flex flex-wrap gap-1 max-w-xs">
+                            {p.sizeVariants.map((v, idx) => (
+                              <span
+                                key={idx}
+                                title={`Stock: ${v.stock || 0} units`}
+                                className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/50 text-[10px] font-bold text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800/60"
+                              >
+                                {v.size}: ₹{v.price} ({v.stock || 0})
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="flex flex-wrap gap-1 max-w-xs">
+                            {Array.isArray(p.sizes) && p.sizes.map((s, idx) => (
+                              <span key={idx} className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-dark-800 text-[10px] font-semibold text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-dark-700">
+                                {s}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </td>
 
                       <td className="py-4 px-6 text-right">
@@ -1135,6 +1271,179 @@ export default function ProductsPage() {
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-xl text-xs font-mono text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500/20 focus:border-brand-500"
                   />
                 </div>
+              </div>
+
+              {/* ⚡ Size-Wise Pricing & Stock Variants Manager */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-indigo-50/70 via-brand-50/50 to-indigo-50/70 dark:from-indigo-950/40 dark:via-dark-850 dark:to-indigo-950/40 border border-indigo-200/80 dark:border-indigo-900/60 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-indigo-100 dark:border-indigo-900/50">
+                  <div className="flex items-center space-x-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-black text-xs shadow-md shadow-indigo-600/25">
+                      ₹
+                    </div>
+                    <div>
+                      <h4 className="text-xs font-bold text-slate-900 dark:text-white">
+                        Size & Price Variants (First Priority)
+                      </h4>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Allow different prices and stock for different sizes (e.g. Size 75 – ₹100, Size 85 – ₹200, Size 95 – ₹250)
+                      </p>
+                    </div>
+                  </div>
+
+                  <label className="relative inline-flex items-center cursor-pointer shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={useVariantPricing}
+                      onChange={(e) => {
+                        const enabled = e.target.checked;
+                        setUseVariantPricing(enabled);
+                        if (enabled && sizeVariants.length === 0) {
+                          handleApplyPresetVariants('undergarments');
+                        }
+                      }}
+                      className="sr-only peer"
+                    />
+                    <div className="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer dark:bg-dark-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all dark:border-dark-600 peer-checked:bg-indigo-600"></div>
+                    <span className="ml-2 text-xs font-bold text-slate-700 dark:text-slate-300">
+                      {useVariantPricing ? 'Variant Pricing ON' : 'Single Price'}
+                    </span>
+                  </label>
+                </div>
+
+                {useVariantPricing ? (
+                  <div className="space-y-3 animate-in fade-in duration-200">
+                    {/* Quick Preset Buttons */}
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Quick Presets:</span>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPresetVariants('undergarments')}
+                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-colors cursor-pointer"
+                      >
+                        Undergarments / Numeric (75, 80, 85, 90, 95, 100)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyPresetVariants('apparel')}
+                        className="px-2.5 py-1 rounded-lg bg-white dark:bg-dark-900 border border-slate-200 dark:border-dark-700 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition-colors cursor-pointer"
+                      >
+                        Apparel Sizes (S, M, L, XL, 2XL)
+                      </button>
+                    </div>
+
+                    {/* Variants Table */}
+                    <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-900">
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="bg-slate-50 dark:bg-dark-800 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-dark-700">
+                            <th className="py-2.5 px-3 font-bold">Size Name</th>
+                            <th className="py-2.5 px-3 font-bold">Selling Price (₹) *</th>
+                            <th className="py-2.5 px-3 font-bold">MRP (₹)</th>
+                            <th className="py-2.5 px-3 font-bold">Stock Qty *</th>
+                            <th className="py-2.5 px-3 font-bold">SKU Suffix</th>
+                            <th className="py-2.5 px-3 text-right">Remove</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100 dark:divide-dark-800">
+                          {sizeVariants.map((v, vIdx) => (
+                            <tr key={vIdx} className="hover:bg-slate-50/50 dark:hover:bg-dark-800/40">
+                              <td className="py-2 px-3">
+                                <input
+                                  type="text"
+                                  required
+                                  placeholder="e.g. 75, 85, XL"
+                                  value={v.size}
+                                  onChange={(e) => handleUpdateSizeVariant(vIdx, 'size', e.target.value)}
+                                  className="w-24 px-2.5 py-1.5 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg text-xs font-bold text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500"
+                                />
+                              </td>
+                              <td className="py-2 px-3">
+                                <div className="relative">
+                                  <span className="absolute left-2.5 top-1.5 text-slate-400">₹</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    required
+                                    value={v.price}
+                                    onChange={(e) => handleUpdateSizeVariant(vIdx, 'price', Number(e.target.value))}
+                                    className="w-28 pl-6 pr-2 py-1.5 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg text-xs font-bold text-indigo-600 dark:text-indigo-400 outline-none focus:ring-1 focus:ring-indigo-500"
+                                  />
+                                </div>
+                              </td>
+                              <td className="py-2 px-3">
+                                <div className="relative">
+                                  <span className="absolute left-2.5 top-1.5 text-slate-400">₹</span>
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    value={v.mrp}
+                                    onChange={(e) => handleUpdateSizeVariant(vIdx, 'mrp', Number(e.target.value))}
+                                    className="w-24 pl-6 pr-2 py-1.5 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg text-xs text-slate-500 outline-none focus:ring-1 focus:ring-indigo-500"
+                                  />
+                                </div>
+                              </td>
+                              <td className="py-2 px-3">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  required
+                                  value={v.stock}
+                                  onChange={(e) => handleUpdateSizeVariant(vIdx, 'stock', Number(e.target.value))}
+                                  className="w-24 px-2.5 py-1.5 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg text-xs font-bold text-slate-800 dark:text-slate-200 outline-none focus:ring-1 focus:ring-indigo-500"
+                                />
+                              </td>
+                              <td className="py-2 px-3">
+                                <input
+                                  type="text"
+                                  placeholder="e.g. 75"
+                                  value={v.sku || ''}
+                                  onChange={(e) => handleUpdateSizeVariant(vIdx, 'sku', e.target.value)}
+                                  className="w-24 px-2.5 py-1.5 bg-slate-50 dark:bg-dark-800 border border-slate-200 dark:border-dark-700 rounded-lg text-xs font-mono text-slate-600 dark:text-slate-400 outline-none focus:ring-1 focus:ring-indigo-500"
+                                />
+                              </td>
+                              <td className="py-2 px-3 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveSizeVariant(vIdx)}
+                                  className="p-1 rounded-md text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition-colors cursor-pointer"
+                                  title="Remove size variant"
+                                >
+                                  <X className="w-4 h-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1">
+                      <button
+                        type="button"
+                        onClick={handleAddSizeVariant}
+                        className="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center space-x-1.5 shadow-sm transition-colors cursor-pointer"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add Size Variant</span>
+                      </button>
+
+                      <div className="flex items-center space-x-3 text-xs">
+                        <span className="text-slate-500">
+                          Total Stock: <strong className="text-slate-900 dark:text-white font-mono">{sizeVariants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0)} pcs</strong>
+                        </span>
+                        {sizeVariants.length > 0 && (
+                          <span className="text-slate-500">
+                            Prices: <strong className="text-indigo-600 dark:text-indigo-400 font-mono">₹{Math.min(...sizeVariants.map(v => Number(v.price) || 0))} – ₹{Math.max(...sizeVariants.map(v => Number(v.price) || 0))}</strong>
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-500 dark:text-slate-400 italic">
+                    Single pricing mode is active. Turn on the switch above to set individual prices & stock per size (e.g. Size 75 – ₹100, Size 85 – ₹200, Size 95 – ₹250).
+                  </p>
+                )}
               </div>
 
               {/* Sizes Selector (Categorized into Adult & Child) */}

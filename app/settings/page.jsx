@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Header from '@/components/Header';
+import ChangePasswordForm from '@/components/ChangePasswordForm';
 import { api } from '@/lib/api';
 import { 
   Building2, 
@@ -144,6 +145,8 @@ export default function StoreSettingsPage() {
             <span>{message.text}</span>
           </div>
         )}
+
+        <ChangePasswordForm />
 
         {loading ? (
           <div className="flex flex-col items-center justify-center p-16 space-y-3">

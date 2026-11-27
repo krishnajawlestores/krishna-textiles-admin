@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Link from 'next/link';
 import Header from '@/components/Header';
 import ChangePasswordForm from '@/components/ChangePasswordForm';
 import { api } from '@/lib/api';
@@ -128,6 +129,10 @@ export default function StoreSettingsPage() {
       />
 
       <div className="p-8 max-w-7xl mx-auto space-y-8">
+        <Link href="/settings/inactive" className="block p-6 rounded-2xl border border-slate-200 dark:border-dark-700 bg-white dark:bg-dark-900 hover:border-brand-500 transition-colors">
+          <h2 className="text-lg font-bold">Inactive data</h2>
+          <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Review and activate products, categories, brands, orders, stocks, and CMS content.</p>
+        </Link>
         {/* Status Alerts */}
         {message && (
           <div

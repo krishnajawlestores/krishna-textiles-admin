@@ -11,6 +11,16 @@ const tabs = [['products', 'Products'], ['categories', 'Categories'], ['brands',
 const control = 'rounded-xl border border-slate-300 dark:border-dark-600 bg-white dark:bg-dark-900 px-3 py-2 text-sm disabled:opacity-50';
 const button = `${control} font-semibold hover:border-brand-500 disabled:cursor-not-allowed`;
 
+function RecordImage({ src, name }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <div className="w-16 h-16 shrink-0 rounded-lg border border-slate-200 dark:border-dark-700 bg-slate-50 dark:bg-dark-800 overflow-hidden flex items-center justify-center">
+      {src && !failed ? <img src={src} alt={name} loading="lazy" className="w-full h-full object-contain" onError={() => setFailed(true)} />
+        : <span className="text-[10px] text-slate-400 text-center px-1 font-normal">No image</span>}
+    </div>
+  );
+}
+
 export default function InactivePage() {
   const { confirm } = useModal();
   const [tab, setTab] = useState('products');
@@ -117,7 +127,7 @@ export default function InactivePage() {
               <tbody>
                 {loading ? <tr><td colSpan={6} className="p-10 text-center">Loading inactive records…</td></tr> : !result.data.length ? <tr><td colSpan={6} className="p-10 text-center text-slate-500">{error ? 'Unable to load records. Use Refresh to retry.' : 'No inactive records match your filters.'}</td></tr> : result.data.map(row => <tr key={row.id} className="border-t border-slate-100 dark:border-dark-700">
                   <td className="p-4"><input type="checkbox" aria-label={`Select ${row.name}`} disabled={busy} checked={selected.includes(row.id)} onChange={e => setSelected(values => e.target.checked ? [...values, row.id] : values.filter(id => id !== row.id))} /></td>
-                  <td className="p-4 font-semibold max-w-xs break-words">{row.name}</td><td className="p-4 max-w-xs break-words">{row.detail || '—'}{hasStock && <div className="text-slate-500 mt-1">{row.category} · {row.brand}</div>}</td>
+                  <td className="p-4 font-semibold max-w-xs break-words"><div className="flex items-center gap-3">{(hasStock || tab === 'categories' || tab === 'brands' || row.kind === 'banner') && <RecordImage key={row.image || row.id} src={row.image} name={row.name} />}<span>{row.name}</span></div></td><td className="p-4 max-w-xs break-words">{row.detail || '—'}{hasStock && <div className="text-slate-500 mt-1">{row.category} · {row.brand}</div>}</td>
                   <td className="p-4">{hasStock ? row.stock : row.kind || row.status || 'Inactive'}</td>
                   <td className="p-4 whitespace-nowrap">{row.updatedAt ? new Date(row.updatedAt).toLocaleDateString('en-IN') : '—'}</td>
                   <td className="p-4"><button className={button} disabled={disabled} onClick={() => activate([row.id])}>Activate</button></td>

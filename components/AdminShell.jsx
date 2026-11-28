@@ -3,12 +3,13 @@
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import Sidebar from './Sidebar';
+import { api } from '@/lib/api';
 
 export default function AdminShell({ children }) {
   const pathname = usePathname();
   const router = useRouter();
   const [mounted, setMounted] = useState(false);
-  const isAuthPage = pathname === '/login' || pathname === '/signup';
+  const isAuthPage = pathname === '/login';
 
   useEffect(() => {
     setMounted(true);
@@ -17,6 +18,14 @@ export default function AdminShell({ children }) {
       router.push('/login');
     }
   }, [pathname, isAuthPage, router]);
+
+  useEffect(() => {
+    if (isAuthPage || !localStorage.getItem('kt_admin_token')) return;
+    api.security.pageView(pathname).catch(() => {});
+    // Revoked sessions are redirected by the shared API client on the next check.
+    const timer = setInterval(() => api.auth.getProfile().catch(() => {}), 30000);
+    return () => clearInterval(timer);
+  }, [pathname, isAuthPage]);
 
   if (isAuthPage) {
     return (

@@ -97,12 +97,6 @@ export default function LoginPage() {
           </button>
         </form>
 
-        <div className="mt-5 text-center text-xs text-slate-400">
-          Need a new staff or admin account?{' '}
-          <a href="/signup" className="text-brand-400 font-semibold hover:underline">
-            Register Account
-          </a>
-        </div>
 
       </div>
     </div>

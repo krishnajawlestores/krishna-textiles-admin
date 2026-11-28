@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import ThemeToggle from './ThemeToggle';
+import { api } from '@/lib/api';
 
 const NAV_SECTIONS = [
   {
@@ -60,6 +61,8 @@ const NAV_SECTIONS = [
     title: 'Store Configuration',
     items: [
       { label: 'Store & Invoice Settings', href: '/settings', icon: Settings },
+      { label: 'Admin Activity Log', href: '/activity', icon: FileText },
+      { label: 'Admin Sessions', href: '/sessions', icon: ShieldCheck },
     ],
   },
 ];
@@ -76,11 +79,12 @@ export default function Sidebar() {
     } catch (e) {}
   }, []);
 
-  if (pathname === '/login' || pathname === '/signup') {
+  if (pathname === '/login') {
     return null;
   }
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try { await api.auth.logout(); } catch {}
     localStorage.removeItem('kt_admin_token');
     localStorage.removeItem('kt_admin_user');
     localStorage.removeItem('kt_admin_session');

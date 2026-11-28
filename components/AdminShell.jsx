@@ -21,7 +21,6 @@ export default function AdminShell({ children }) {
 
   useEffect(() => {
     if (isAuthPage || !localStorage.getItem('kt_admin_token')) return;
-    api.security.pageView(pathname).catch(() => {});
     // Revoked sessions are redirected by the shared API client on the next check.
     const timer = setInterval(() => api.auth.getProfile().catch(() => {}), 30000);
     return () => clearInterval(timer);
